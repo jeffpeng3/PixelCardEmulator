@@ -60,8 +60,10 @@ internal fun WriteUidDialog(
     var stage by rememberSaveable { mutableStateOf(WriteStage.Confirm) }
     // Read from the NFC callback thread without touching Compose state off the main thread.
     val stageRef = remember { AtomicReference(stage) }
-    var sectorKey by rememberSaveable { mutableStateOf(DefaultSector0KeyHex) }
+    var customKeyVisible by rememberSaveable { mutableStateOf(false) }
+    var customKey by rememberSaveable { mutableStateOf(DefaultSector0KeyHex) }
     var failureRes by rememberSaveable { mutableStateOf<Int?>(null) }
+    val sectorKey = if (customKeyVisible) customKey else DefaultSector0KeyHex
 
     fun moveTo(next: WriteStage) {
         stageRef.set(next)
@@ -142,25 +144,27 @@ internal fun WriteUidDialog(
             when (stage) {
                 WriteStage.Confirm -> Column {
                     Text(stringResource(R.string.write_uid_explanation))
-                    Spacer(Modifier.height(12.dp))
-                    TextField(
-                        value = sectorKey,
-                        onValueChange = { value ->
-                            sectorKey = value.uppercase().filter { it in "0123456789ABCDEF" }.take(12)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                        label = { Text(stringResource(R.string.sector_key)) },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Characters,
-                            autoCorrectEnabled = false,
-                            keyboardType = KeyboardType.Ascii,
-                            imeAction = ImeAction.Done,
-                        ),
-                        singleLine = true,
-                        shape = TextFieldDefaults.roundedShape,
-                        colors = TextFieldDefaults.tonalColors(),
-                    )
+                    if (customKeyVisible) {
+                        Spacer(Modifier.height(12.dp))
+                        TextField(
+                            value = customKey,
+                            onValueChange = { value ->
+                                customKey = value.uppercase().filter { it in "0123456789ABCDEF" }.take(12)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                            label = { Text(stringResource(R.string.sector_key)) },
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Characters,
+                                autoCorrectEnabled = false,
+                                keyboardType = KeyboardType.Ascii,
+                                imeAction = ImeAction.Done,
+                            ),
+                            singleLine = true,
+                            shape = TextFieldDefaults.roundedShape,
+                            colors = TextFieldDefaults.tonalColors(),
+                        )
+                    }
                 }
                 WriteStage.Waiting -> DialogMessage(stringResource(R.string.write_uid_waiting))
                 WriteStage.Writing -> Row(
@@ -199,7 +203,25 @@ internal fun WriteUidDialog(
         },
         dismissButton = {
             when (stage) {
-                WriteStage.Confirm, WriteStage.Waiting -> TextButton(
+                WriteStage.Confirm -> Row {
+                    TextButton(
+                        onClick = onDismiss,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                    TextButton(
+                        onClick = { customKeyVisible = !customKeyVisible },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (customKeyVisible) R.string.default_key else R.string.custom_key,
+                            ),
+                        )
+                    }
+                }
+                WriteStage.Waiting -> TextButton(
                     onClick = onDismiss,
                     shapes = ButtonDefaults.shapes(),
                 ) {
